@@ -4,6 +4,7 @@ import { defu } from 'defu'
 import type { ModuleDependencies, Nuxt } from '@nuxt/schema'
 
 export type { ShaperBlock, ShaperNode, ShaperLocale, ShaperSource } from './runtime/core/types'
+export type { ShaperDocument, ImportResult, ImportItemError } from './runtime/core/serialize'
 
 export interface ModuleOptions {
   /** Component prefix, e.g. Shaper → <ShaperBuilder> (default: 'Shaper') */
@@ -46,6 +47,7 @@ export default defineNuxtModule<ModuleOptions>({
     const publicConfig = nuxt.options.runtimeConfig.public as Record<string, unknown>
     publicConfig.shaper = defu(publicConfig.shaper as object, { locale: resolved.locale })
 
+    // Builder.client.vue → client-only <ShaperBuilder> (avoids SSR/hydration breakage from drag-and-drop UI)
     addComponentsDir({
       path: resolve('./runtime/components'),
       prefix: resolved.prefix,
@@ -55,6 +57,12 @@ export default defineNuxtModule<ModuleOptions>({
       { name: 'defineShaperBlock', from: resolve('./runtime/core/blocks') },
       { name: 'shaperToSchema', from: resolve('./runtime/core/tree') },
       { name: 'schemaToShaper', from: resolve('./runtime/core/tree') },
+      { name: 'exportSchema', from: resolve('./runtime/core/serialize') },
+      { name: 'importSchema', from: resolve('./runtime/core/serialize') },
+      { name: 'stringifySchema', from: resolve('./runtime/core/serialize') },
+      { name: 'isImportOk', from: resolve('./runtime/core/serialize') },
+      { name: 'SCHEMA_VERSION', from: resolve('./runtime/core/serialize') },
+      { name: 'useShaperSchema', from: resolve('./runtime/composables/useShaperSchema') },
     ])
     nuxt.options.build.transpile.push(runtimeDir)
 

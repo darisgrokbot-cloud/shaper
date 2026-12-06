@@ -4,6 +4,14 @@
   "description": "Shaper — drag & drop low-code form builder for Nuxt 4, built on @stackcloud/schema-form.",
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/darisgrokbot-cloud/shaper.git"
+  },
+  "bugs": {
+    "url": "https://github.com/darisgrokbot-cloud/shaper/issues"
+  },
+  "homepage": "https://github.com/darisgrokbot-cloud/shaper#readme",
   "keywords": [
     "nuxt",
     "nuxt-module",
@@ -28,16 +36,19 @@
     "dev": "nuxi dev playground",
     "dev:build": "nuxi build playground",
     "dev:prepare": "nuxt-module-build build --stub && nuxt-module-build prepare && nuxi prepare playground",
-    "typecheck": "vue-tsc --noEmit -p playground"
+    "typecheck": "vue-tsc --noEmit -p playground",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "engines": {
     "node": ">=20"
   },
   "peerDependencies": {
     "@internationalized/date": "^3.12.4",
-    "@nuxt/ui": "^4.13.0",
-    "@stackcloud/schema-form": ">=0.5.0",
-    "nuxt": "^4.0.0"
+    "@nuxt/ui": "^4.0.0",
+    "@stackcloud/schema-form": "^0.5.0",
+    "nuxt": "^4.0.0",
+    "vue": "^3.5.0"
   },
   "dependencies": {
     "@nuxt/kit": "^4.0.0",
@@ -52,6 +63,9 @@
     "@types/node": "^26.6.11",
     "nuxt": "^4.7.1",
     "typescript": "^5.9.3",
+    "happy-dom": "^20.0.10",
+    "vitest": "^3.2.4",
+    "vue": "^3.5.22",
     "vue-tsc": "^3.3.14"
   }
 }

@@ -3,7 +3,11 @@
 Drag & drop **low-code form builder** for Nuxt 4, built on [`@stackcloud/schema-form`](https://www.npmjs.com/package/@stackcloud/schema-form) and Nuxt UI.
 Drag blocks onto a canvas, edit their properties, preview the real form, and export a plain JSON schema that `<SfForm>` renders directly.
 
-## Install
+---
+
+## English
+
+### Install
 
 ```bash
 npm i @stackcloud/shaper @stackcloud/schema-form @nuxt/ui @internationalized/date
@@ -21,7 +25,17 @@ export default defineNuxtConfig({
 })
 ```
 
-## Usage
+### Client-only builder
+
+`<ShaperBuilder>` is registered as a **client-only** component (`.client`). It does not render during SSR, so drag-and-drop and Nuxt UI overlays cannot break hydration. You do not need to wrap it in `<ClientOnly>` yourself; a short placeholder is fine if you want a loading shell:
+
+```vue
+<ShaperBuilder v-model="schema" class="h-screen" />
+<!-- optional shell while the client bundle mounts: -->
+<!-- <ClientOnly><ShaperBuilder v-model="schema" /></ClientOnly> -->
+```
+
+### Usage
 
 ```vue
 <script setup lang="ts">
@@ -40,11 +54,34 @@ const schema = ref<FormSchema>([])
 
 | Prop | Type | |
 | --- | --- | --- |
-| `v-model` | `FormSchema` | The schema being edited (plain JSON, safe to store in a DB) |
+| `v-model` | `FormSchema` | The schema being edited (plain JSON array, safe to store in a DB) |
 | `locale` | `'th' \| 'en'` | Builder UI language |
 | `blocks` | `ShaperBlock[]` | Extra palette blocks, or overrides of built-ins by `type` |
 | `sources` | `Record<string, SourceFn \| ShaperSource>` | Named option sources: a picker in Properties + live data in Preview |
 | `rules` | `Record<string, RuleFn>` | Named custom rules, passed to the Preview form |
+
+### schemaVersion & import/export
+
+Copy/download from the JSON tab (and `exportSchema` / `stringifySchema`) emit a versioned document:
+
+```json
+{
+  "schemaVersion": 1,
+  "fields": [ { "type": "text", "key": "name", "label": "Name" } ]
+}
+```
+
+- `v-model` stays a plain `FormSchema` array for `<SfForm>`.
+- Rules and sources are referenced **by name only** — no functions in the exported JSON.
+- Import (JSON tab **Apply**, or `importSchema` / `useShaperSchema`) validates **item by item**: invalid nodes are skipped with per-item errors; valid siblings still load. Unknown keys are kept. Documents without `schemaVersion` are treated as **v1**. Import never uses `eval` / `new Function`.
+
+```ts
+const { exportSchema, importSchema, isImportOk, SCHEMA_VERSION } = useShaperSchema()
+
+const doc = exportSchema(schema.value) // { schemaVersion: 1, fields: [...] }
+const result = importSchema(pastedJson)
+if (isImportOk(result)) schema.value = result.fields
+```
 
 ### Option sources (API-backed options)
 
@@ -70,8 +107,8 @@ const sources: Record<string, ShaperSource> = {
 Binding `province` to a field writes `options.params: { province: '{{province}}' }` and `options.dependsOn: ['province']`,
 so the field clears and reloads whenever its parent changes. At runtime pass the same loaders to `<SfForm :sources>`.
 
-The playground ships a mock REST API (`playground/server/api/mock/[resource].get.ts`) with all 77 Thai provinces,
-districts and sub-districts for sample provinces, banks, countries, 160 employees (server search + paging),
+The playground ships a mock REST API (`playground/server/api/mock/[resource].get.ts`) with sample provinces,
+districts and sub-districts, banks, countries, employees (server search + paging),
 products by category, and a `flaky` endpoint that fails ~40% of the time.
 
 ### Features
@@ -81,7 +118,7 @@ products by category, and a `flaky` endpoint that fails ~40% of the time.
 - Properties panel (itself rendered by schema-form): key, label, rules, type options, visibility condition
 - Live canvas renders the real inputs; duplicate keys and broken condition references are flagged
 - Preview tab with create / edit / view modes and submitted payload
-- JSON tab: edit, apply, copy, download
+- JSON tab: edit, apply, copy, download (versioned `schemaVersion` document)
 - Undo / redo (Ctrl+Z / Ctrl+Shift+Z), Delete, Esc
 
 ### Custom blocks
@@ -101,11 +138,88 @@ const blocks = [
 
 For a brand-new field component, register it with schema-form's registry and add a block with the same `type`; `properties` takes a schema-form schema whose keys are dot paths into the node (e.g. `rules.maxLength`).
 
-## Development
+### Development
 
 ```bash
 npm install
 npm run dev:prepare
 npm run dev        # playground at http://localhost:3000
+npm test           # vitest unit tests
 npm run prepack    # build dist/
+```
+
+---
+
+## ไทย
+
+### ติดตั้ง
+
+```bash
+npm i @stackcloud/shaper @stackcloud/schema-form @nuxt/ui @internationalized/date
+```
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ['@stackcloud/shaper'],
+  shaper: {
+    // locale: 'th' | 'en'   (ค่าเริ่มต้น 'th')
+    // prefix: 'Shaper'       (ค่าเริ่มต้น → <ShaperBuilder>)
+    // css: true
+  },
+})
+```
+
+### Client-only
+
+`<ShaperBuilder>` เป็นคอมโพเนนต์ **ฝั่ง client เท่านั้น** (ไฟล์ `.client`) จึงไม่เรนเดอร์ตอน SSR และไม่ทำให้ hydration พังจาก drag-and-drop / overlay ของ Nuxt UI — ไม่จำเป็นต้องห่อด้วย `<ClientOnly>` เอง
+
+### การใช้งาน
+
+```vue
+<script setup lang="ts">
+import type { FormSchema } from '@stackcloud/schema-form'
+const schema = ref<FormSchema>([])
+</script>
+
+<template>
+  <UApp>
+    <ShaperBuilder v-model="schema" class="h-screen" />
+    <SfForm :schema="schema" submit-label="บันทึก" @submit="save" />
+  </UApp>
+</template>
+```
+
+`v-model` เป็น array ของฟิลด์ (FormSchema) ตามที่ `<SfForm>` ใช้ได้เลย
+
+### schemaVersion และการนำเข้า/ส่งออก
+
+แท็บ JSON (คัดลอก/ดาวน์โหลด) รวมถึง `exportSchema` จะได้เอกสารที่มี `schemaVersion` (เริ่มที่ **1**) และ `fields`:
+
+```json
+{
+  "schemaVersion": 1,
+  "fields": [ { "type": "text", "key": "name", "label": "ชื่อ" } ]
+}
+```
+
+- rules / sources อ้างอิงด้วย**ชื่อเท่านั้น** — ไม่มีฟังก์ชันใน JSON ที่ส่งออก
+- การนำเข้า (ปุ่มใช้ JSON หรือ `importSchema` / `useShaperSchema`) ตรวจทีละรายการ: รายการที่ผิดจะข้ามพร้อมรายงาน error ต่อรายการ โดยไม่ทำให้ทั้งฟอร์มล้ม และเก็บ key ที่ไม่รู้จักไว้
+- ไฟล์ที่ไม่มี `schemaVersion` จะถือเป็น **v1**
+- ไม่ใช้ `eval` / `new Function`
+
+```ts
+const { exportSchema, importSchema, isImportOk } = useShaperSchema()
+const result = importSchema(pastedJson)
+if (isImportOk(result)) schema.value = result.fields
+```
+
+### พัฒนา
+
+```bash
+npm install
+npm run dev:prepare
+npm run dev
+npm test
+npm run prepack
 ```

@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    name: typecheck · test · build (schema-form ${{ matrix.schema-form }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        schema-form: ['0.5.0', 'latest']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Pin @stackcloud/schema-form (${{ matrix.schema-form }})
+        run: npm install --no-save --no-package-lock "@stackcloud/schema-form@${{ matrix.schema-form }}"
+
+      - name: Prepare Nuxt / module stubs
+        run: npm run dev:prepare
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: |
+          if node -e "const s=require('./package.json').scripts||{}; process.exit(s.lint?0:1)"; then
+            npm run lint
+          else
+            echo "No lint script configured — skipping"
+          fi
+
+      - name: Test
+        run: npm test
+
+      - name: Build (prepack)
+        run: npm run prepack

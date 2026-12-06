@@ -1,47 +1,43 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import type { FormSchema } from '@stackcloud/schema-form'
+import { computed, ref, watch } from 'vue'
 import { useShaperState } from '../composables/useShaperState'
+import { isImportOk, stringifySchema, importSchema } from '../core/serialize'
 
 const state = useShaperState()
 const { t } = state
 
-const current = computed(() => JSON.stringify(state.schema.value, null, 2))
+const current = computed(() => stringifySchema(state.schema.value))
 const draft = ref(current.value)
 const error = ref<string | null>(null)
+const itemErrors = ref<string[]>([])
 const notice = ref<string | null>(null)
 const dirty = computed(() => draft.value !== current.value)
 
-function parse(): FormSchema | null {
-  let data: unknown
-  try {
-    data = JSON.parse(draft.value)
-  }
-  catch (e) {
-    error.value = `${t('json.invalid')}: ${(e as Error).message}`
-    return null
-  }
-  if (data && !Array.isArray(data) && typeof data === 'object' && Array.isArray((data as { fields?: unknown }).fields))
-    data = (data as { fields: unknown[] }).fields
-  if (!Array.isArray(data) || data.some(n => !n || typeof n !== 'object' || typeof (n as { type?: unknown }).type !== 'string')) {
-    error.value = t('json.notArray')
-    return null
-  }
-  return data as FormSchema
-}
+watch(current, (value) => {
+  if (!dirty.value) draft.value = value
+})
 
 function apply() {
   error.value = null
-  const schema = parse()
-  if (!schema) return
-  state.load(schema)
+  itemErrors.value = []
+  const result = importSchema(draft.value)
+  if (!isImportOk(result)) {
+    error.value = result.errors.find(e => e.index === -1)?.message ?? t('json.invalid')
+    return
+  }
+  const skipped = result.errors.filter(e => e.index >= 0)
+  if (skipped.length) {
+    itemErrors.value = skipped.map(e => t('json.itemError', { index: String(e.index), message: e.message }))
+  }
+  state.load(result.fields)
   draft.value = current.value
-  flash(t('json.applied'))
+  flash(skipped.length ? t('json.appliedPartial', { count: String(skipped.length) }) : t('json.applied'))
 }
 
 function reset() {
   draft.value = current.value
   error.value = null
+  itemErrors.value = []
 }
 
 async function copy() {
@@ -77,6 +73,15 @@ function flash(msg: string) {
       <UButton icon="i-lucide-download" size="sm" color="neutral" variant="outline" :label="t('toolbar.download')" @click="download" />
     </div>
     <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="error" class="m-3 mb-0" />
+    <UAlert
+      v-else-if="itemErrors.length"
+      color="warning"
+      variant="subtle"
+      icon="i-lucide-triangle-alert"
+      :title="t('json.partialTitle')"
+      class="m-3 mb-0"
+      :description="itemErrors.join('\n')"
+    />
     <textarea
       v-model="draft"
       spellcheck="false"
