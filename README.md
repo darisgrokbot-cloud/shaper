@@ -178,6 +178,8 @@ npm test           # vitest unit tests
 npm run prepack    # build dist/
 ```
 
+Publishing to npm is documented in [RELEASING.md](./RELEASING.md).
+
 ---
 
 ## ไทย
@@ -283,3 +285,5 @@ npm run dev
 npm test
 npm run prepack
 ```
+
+วิธีปล่อยเวอร์ชันขึ้น npm ดูที่ [RELEASING.md](./RELEASING.md)
