@@ -1,0 +1,57 @@
+{
+  "name": "@stackcloud/shaper",
+  "version": "0.1.0",
+  "description": "Shaper — drag & drop low-code form builder for Nuxt 4, built on @stackcloud/schema-form.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "nuxt",
+    "nuxt-module",
+    "nuxt-ui",
+    "form-builder",
+    "low-code",
+    "drag-and-drop",
+    "schema-form"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/types.d.mts",
+      "import": "./dist/module.mjs"
+    }
+  },
+  "main": "./dist/module.mjs",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "prepack": "nuxt-module-build build",
+    "dev": "nuxi dev playground",
+    "dev:build": "nuxi build playground",
+    "dev:prepare": "nuxt-module-build build --stub && nuxt-module-build prepare && nuxi prepare playground",
+    "typecheck": "vue-tsc --noEmit -p playground"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "peerDependencies": {
+    "@internationalized/date": "^3.12.4",
+    "@nuxt/ui": "^4.13.0",
+    "@stackcloud/schema-form": ">=0.5.0",
+    "nuxt": "^4.0.0"
+  },
+  "dependencies": {
+    "@nuxt/kit": "^4.0.0",
+    "defu": "^6.1.7",
+    "vue-draggable-plus": "^0.6.0"
+  },
+  "devDependencies": {
+    "@internationalized/date": "^3.12.4",
+    "@nuxt/module-builder": "^1.0.4",
+    "@nuxt/ui": "^4.13.1",
+    "@stackcloud/schema-form": "^0.5.0",
+    "@types/node": "^26.6.11",
+    "nuxt": "^4.7.1",
+    "typescript": "^5.9.3",
+    "vue-tsc": "^3.3.14"
+  }
+}
