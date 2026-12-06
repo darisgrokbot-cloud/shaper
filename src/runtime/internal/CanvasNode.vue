@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { FormSchema } from '@stackcloud/schema-form'
 import SfForm from '#shaper/sf-form'
 import { useShaperState } from '../composables/useShaperState'
@@ -8,17 +8,32 @@ import type { ShaperNode } from '../core/types'
 import NodeList from './NodeList.vue'
 import { canvasSpan } from './span'
 
-const props = defineProps<{ node: ShaperNode }>()
+const props = defineProps<{
+  node: ShaperNode
+  level: number
+  index: number
+  setsize: number
+}>()
 
 const state = useShaperState()
 const { t } = state
 
+const rootEl = ref<HTMLElement | null>(null)
 const s = computed(() => props.node.schema)
 const block = computed(() => state.blockOf(s.value.type))
 const isSelected = computed(() => state.selectedId.value === props.node.id)
+const isFocused = computed(() => state.focusedId.value === props.node.id)
 const isField = computed(() => isFieldType(s.value.type))
 const hasDupKey = computed(() => isField.value && state.dupKeys.value.has(String(s.value.key)))
 const hasCondition = computed(() => !!s.value.visibleWhen)
+const name = computed(() => state.displayName(props.node))
+
+const tabIndex = computed(() => {
+  if (isFocused.value) return 0
+  // First root item is the entry point when nothing is focused yet
+  if (!state.focusedId.value && props.level === 1 && props.index === 0) return 0
+  return -1
+})
 
 /**
  * The field rendered alone, as the real schema-form input.
@@ -38,19 +53,45 @@ const previewValues = ref({})
 
 function onSelect() {
   state.select(props.node.id)
+  state.announce('a11y.selected', { name: name.value })
 }
+
+function onFocus() {
+  state.focusedId.value = props.node.id
+}
+
+watch(
+  () => state.focusToken.value,
+  async () => {
+    if (state.focusedId.value !== props.node.id) return
+    await nextTick()
+    rootEl.value?.focus({ preventScroll: false })
+  },
+)
 </script>
 
 <template>
   <div
+    ref="rootEl"
+    role="treeitem"
+    :tabindex="tabIndex"
+    :aria-level="level"
+    :aria-posinset="index + 1"
+    :aria-setsize="setsize"
+    :aria-selected="isSelected"
+    :aria-label="name"
+    :data-shaper-id="node.id"
     :class="[
       canvasSpan(s.layout?.span),
       'shaper-node @container/node relative min-w-0 cursor-grab rounded-md border bg-default p-3 transition active:cursor-grabbing',
+      'outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-default',
       isSelected
         ? 'border-primary ring-2 ring-primary/30'
         : hasDupKey ? 'border-error' : 'border-transparent hover:border-accented',
+      isFocused && !isSelected ? 'border-accented' : '',
     ]"
     @click.stop="onSelect"
+    @focus="onFocus"
   >
     <!-- floating toolbar -->
     <div
@@ -67,6 +108,50 @@ function onSelect() {
       </UTooltip>
       <UTooltip v-if="hasCondition" :text="t('canvas.hidden')">
         <UIcon name="i-lucide-eye-off" class="size-3.5 shrink-0 text-warning" />
+      </UTooltip>
+      <UTooltip :text="`${t('canvas.moveUp')} (Alt+↑)`">
+        <UButton
+          icon="i-lucide-arrow-up"
+          size="xs"
+          color="neutral"
+          variant="ghost"
+          :disabled="!state.canMoveUp(node.id)"
+          :aria-label="t('canvas.moveUp')"
+          @click.stop="state.moveUp(node.id)"
+        />
+      </UTooltip>
+      <UTooltip :text="`${t('canvas.moveDown')} (Alt+↓)`">
+        <UButton
+          icon="i-lucide-arrow-down"
+          size="xs"
+          color="neutral"
+          variant="ghost"
+          :disabled="!state.canMoveDown(node.id)"
+          :aria-label="t('canvas.moveDown')"
+          @click.stop="state.moveDown(node.id)"
+        />
+      </UTooltip>
+      <UTooltip :text="`${t('canvas.moveInto')} (Alt+→)`">
+        <UButton
+          icon="i-lucide-indent-increase"
+          size="xs"
+          color="neutral"
+          variant="ghost"
+          :disabled="!state.canMoveInto(node.id)"
+          :aria-label="t('canvas.moveInto')"
+          @click.stop="state.moveInto(node.id)"
+        />
+      </UTooltip>
+      <UTooltip :text="`${t('canvas.moveOut')} (Alt+←)`">
+        <UButton
+          icon="i-lucide-indent-decrease"
+          size="xs"
+          color="neutral"
+          variant="ghost"
+          :disabled="!state.canMoveOut(node.id)"
+          :aria-label="t('canvas.moveOut')"
+          @click.stop="state.moveOut(node.id)"
+        />
       </UTooltip>
       <UButton icon="i-lucide-copy" size="xs" color="neutral" variant="ghost" :aria-label="t('canvas.duplicate')" @click.stop="state.duplicate(node.id)" />
       <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="ghost" :aria-label="t('canvas.delete')" @click.stop="state.remove(node.id)" />
@@ -89,7 +174,7 @@ function onSelect() {
           </p>
         </div>
       </div>
-      <NodeList :list="node.children!" />
+      <NodeList :list="node.children!" :level="level + 1" />
     </template>
 
     <!-- row -->
@@ -97,7 +182,7 @@ function onSelect() {
       <p class="mb-2 flex items-center gap-1 text-xs text-dimmed">
         <UIcon name="i-lucide-columns-3" class="size-3.5" /> row
       </p>
-      <NodeList :list="node.children!" />
+      <NodeList :list="node.children!" :level="level + 1" />
     </template>
 
     <!-- slot -->

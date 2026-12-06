@@ -5,14 +5,16 @@
  */
 import { computed, ref, toRef, watch } from 'vue'
 import type { FormSchema, RuleFn, SourceFn } from '@stackcloud/schema-form'
-import { defineShortcuts, useRuntimeConfig } from '#imports'
+import { useRuntimeConfig } from '#imports'
 import { createShaperState } from '../composables/useShaperState'
+import { isEditableTarget, resolveShaperKey } from '../core/keyboard'
 import type { ShaperBlock, ShaperLocale, ShaperSource } from '../core/types'
 import Palette from '../internal/Palette.vue'
 import Canvas from '../internal/Canvas.vue'
 import Properties from '../internal/Properties.vue'
 import PreviewPanel from '../internal/PreviewPanel.vue'
 import JsonPanel from '../internal/JsonPanel.vue'
+import ShortcutsHelp from '../internal/ShortcutsHelp.vue'
 
 const props = defineProps<{
   /** Builder UI locale (default: module option `shaper.locale`) */
@@ -61,6 +63,7 @@ watch(model, (schema) => {
 
 type View = 'design' | 'preview' | 'json'
 const view = ref<View>('design')
+const helpOpen = ref(false)
 const views = computed(() => [
   { value: 'design' as const, label: t('toolbar.design'), icon: 'i-lucide-pencil-ruler' },
   { value: 'preview' as const, label: t('toolbar.preview'), icon: 'i-lucide-play' },
@@ -73,19 +76,123 @@ function clearAll() {
   state.load([])
 }
 
-defineShortcuts({
-  meta_z: () => state.undo(),
-  meta_shift_z: () => state.redo(),
-  meta_y: () => state.redo(),
-  delete: () => view.value === 'design' && state.selectedId.value && state.remove(state.selectedId.value),
-  escape: () => state.select(null),
-})
+function activeId() {
+  return state.focusedId.value ?? state.selectedId.value
+}
+
+function isChromeControl(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false
+  // Toolbar / palette / property controls handle their own activation keys
+  return !!target.closest('button, a, input, textarea, select, [role="menuitem"], [role="switch"], [role="combobox"]')
+}
+
+function onKeydown(e: KeyboardEvent) {
+  // Ignore when focus is outside this builder (e.g. another widget on the page)
+  const root = e.currentTarget as HTMLElement
+  if (!root.contains(e.target as Node)) return
+
+  const action = resolveShaperKey(e, {
+    inEditable: isEditableTarget(e.target),
+    designView: view.value === 'design',
+  })
+  if (!action) return
+
+  // Let native button/link activation win for Enter/Space; still allow structural keys
+  const chrome = isChromeControl(e.target)
+  if (chrome && (action.type === 'select' || action.type === 'remove')) return
+
+  const id = activeId()
+
+  switch (action.type) {
+    case 'undo':
+      e.preventDefault()
+      state.undo()
+      break
+    case 'redo':
+      e.preventDefault()
+      state.redo()
+      break
+    case 'help':
+      e.preventDefault()
+      helpOpen.value = !helpOpen.value
+      break
+    case 'escapeCanvas': {
+      e.preventDefault()
+      const target = state.selectedId.value ?? state.focusedId.value ?? state.nodes.value[0]?.id ?? null
+      if (isEditableTarget(e.target) || document.activeElement !== root.querySelector(`[data-shaper-id="${target}"]`)) {
+        // Return focus to the canvas node; keep selection so Properties stays useful
+        if (target) state.requestDomFocus(target)
+        else (e.currentTarget as HTMLElement).focus()
+      }
+      else {
+        state.select(null)
+        if (state.focusedId.value) state.requestDomFocus(state.focusedId.value)
+      }
+      break
+    }
+    case 'focusSibling':
+      if (!id) break
+      e.preventDefault()
+      state.focusSibling(id, action.delta)
+      break
+    case 'focusChild':
+      if (!id) break
+      e.preventDefault()
+      state.focusChild(id)
+      break
+    case 'focusParent':
+      if (!id) break
+      e.preventDefault()
+      state.focusParent(id)
+      break
+    case 'select':
+      if (!id) break
+      e.preventDefault()
+      state.select(id)
+      state.announce('a11y.selected', { name: state.displayName(state.selected.value!) })
+      break
+    case 'moveSibling':
+      if (!id) break
+      e.preventDefault()
+      if (action.delta < 0) state.moveUp(id)
+      else state.moveDown(id)
+      break
+    case 'moveInto':
+      if (!id) break
+      e.preventDefault()
+      state.moveInto(id)
+      break
+    case 'moveOut':
+      if (!id) break
+      e.preventDefault()
+      state.moveOut(id)
+      break
+    case 'remove':
+      if (!id) break
+      e.preventDefault()
+      state.remove(id)
+      break
+    case 'duplicate':
+      if (!id) break
+      e.preventDefault()
+      state.duplicate(id)
+      break
+  }
+}
 
 defineExpose({ state })
 </script>
 
 <template>
-  <div class="shaper flex h-full min-h-[560px] flex-col overflow-hidden rounded-lg border border-default bg-default">
+  <div
+    class="shaper flex h-full min-h-[560px] flex-col overflow-hidden rounded-lg border border-default bg-default"
+    tabindex="-1"
+    @keydown="onKeydown"
+  >
+    <div class="sr-only" aria-live="polite" aria-atomic="true">
+      {{ state.announcement.value }}
+    </div>
+
     <!-- toolbar -->
     <div class="flex flex-wrap items-center gap-2 border-b border-default px-3 py-2">
       <UFieldGroup size="sm">
@@ -111,6 +218,7 @@ defineExpose({ state })
       <UTooltip :text="t('toolbar.clear')">
         <UButton icon="i-lucide-trash-2" size="sm" color="neutral" variant="ghost" :disabled="!state.nodes.value.length" :aria-label="t('toolbar.clear')" @click="clearAll" />
       </UTooltip>
+      <ShortcutsHelp v-model="helpOpen" />
     </div>
 
     <!-- design -->
