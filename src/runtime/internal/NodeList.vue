@@ -4,10 +4,14 @@ import { useShaperState } from '../composables/useShaperState'
 import type { ShaperNode } from '../core/types'
 import CanvasNode from './CanvasNode.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   list: ShaperNode[]
   root?: boolean
-}>()
+  level?: number
+}>(), {
+  root: false,
+  level: 1,
+})
 
 const state = useShaperState()
 const { t } = state
@@ -18,13 +22,21 @@ function update(next: ShaperNode[]) {
 
 function onAdd(e: { data?: ShaperNode, clonedData?: ShaperNode }) {
   const node = e.clonedData ?? e.data
-  if (node?.id) state.select(node.id)
+  if (node?.id) {
+    state.select(node.id)
+    state.requestDomFocus(node.id)
+    state.announce('a11y.inserted', { name: state.displayName(node) })
+  }
   state.commit()
 }
 </script>
 
 <template>
-  <div class="relative">
+  <div
+    class="relative"
+    :role="root ? 'tree' : 'group'"
+    :aria-label="root ? t('canvas.tree') : undefined"
+  >
     <VueDraggable
       :model-value="list"
       group="shaper"
@@ -43,7 +55,14 @@ function onAdd(e: { data?: ShaperNode, clonedData?: ShaperNode }) {
       @add="onAdd"
       @update="state.commit()"
     >
-      <CanvasNode v-for="node in list" :key="node.id" :node="node" />
+      <CanvasNode
+        v-for="(node, i) in list"
+        :key="node.id"
+        :node="node"
+        :level="level"
+        :index="i"
+        :setsize="list.length"
+      />
     </VueDraggable>
 
     <div

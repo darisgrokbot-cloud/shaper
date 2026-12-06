@@ -119,6 +119,93 @@ export function findNode(nodes: ShaperNode[], id: string): { node: ShaperNode, l
   return null
 }
 
+/** Parent container of `id`, or null when `id` is at the root */
+export function findParent(nodes: ShaperNode[], id: string): { node: ShaperNode, list: ShaperNode[], index: number } | null {
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i]!
+    if (node.children?.some(c => c.id === id)) return { node, list: nodes, index: i }
+    if (node.children) {
+      const hit = findParent(node.children, id)
+      if (hit) return hit
+    }
+  }
+  return null
+}
+
+/** Depth of a node in the tree (root = 1), or 0 when missing */
+export function nodeLevel(nodes: ShaperNode[], id: string, level = 1): number {
+  for (const node of nodes) {
+    if (node.id === id) return level
+    if (node.children) {
+      const hit = nodeLevel(node.children, id, level + 1)
+      if (hit) return hit
+    }
+  }
+  return 0
+}
+
+/** Human-readable name for announcements and labels */
+export function nodeLabel(node: ShaperNode): string {
+  const s = node.schema
+  if (s.label != null && String(s.label).trim()) return String(s.label)
+  if (s.title != null && String(s.title).trim()) return String(s.title)
+  if (s.key != null && String(s.key).trim()) return String(s.key)
+  if (s.name != null && String(s.name).trim()) return String(s.name)
+  return String(s.type)
+}
+
+/**
+ * Swap a node with its sibling at `index + delta`.
+ * Returns the new index, or null when the move is impossible.
+ */
+export function moveAmongSiblings(nodes: ShaperNode[], id: string, delta: -1 | 1): { index: number, size: number, list: ShaperNode[] } | null {
+  const hit = findNode(nodes, id)
+  if (!hit) return null
+  const next = hit.index + delta
+  if (next < 0 || next >= hit.list.length) return null
+  const [item] = hit.list.splice(hit.index, 1)
+  hit.list.splice(next, 0, item!)
+  return { index: next, size: hit.list.length, list: hit.list }
+}
+
+/**
+ * Move `id` into the previous sibling when that sibling is a section/row,
+ * appending as its last child.
+ */
+export function moveIntoPrevSibling(nodes: ShaperNode[], id: string): { parent: ShaperNode, index: number, size: number } | null {
+  const hit = findNode(nodes, id)
+  if (!hit || hit.index <= 0) return null
+  const prev = hit.list[hit.index - 1]!
+  if (!isContainerType(prev.schema.type)) return null
+  const [item] = hit.list.splice(hit.index, 1)
+  if (!prev.children) prev.children = []
+  prev.children.push(item!)
+  return { parent: prev, index: prev.children.length - 1, size: prev.children.length }
+}
+
+/**
+ * Move `id` out of its parent container, inserting it as the next sibling of that container.
+ */
+export function moveOutOfParent(nodes: ShaperNode[], id: string): { index: number, size: number, list: ShaperNode[], formerParent: ShaperNode } | null {
+  const parent = findParent(nodes, id)
+  if (!parent) return null
+  const hit = findNode(nodes, id)
+  if (!hit) return null
+  const [item] = hit.list.splice(hit.index, 1)
+  const insertAt = parent.index + 1
+  parent.list.splice(insertAt, 0, item!)
+  return { index: insertAt, size: parent.list.length, list: parent.list, formerParent: parent.node }
+}
+
+/** Neighbor to focus after removing `id` (next, else previous, else parent) */
+export function neighborAfterRemove(nodes: ShaperNode[], id: string): string | null {
+  const hit = findNode(nodes, id)
+  if (!hit) return null
+  const next = hit.list[hit.index + 1] ?? hit.list[hit.index - 1]
+  if (next) return next.id
+  return findParent(nodes, id)?.node.id ?? null
+}
+
 export function fieldKeys(nodes: ShaperNode[]): string[] {
   const keys: string[] = []
   walk(nodes, (n) => {

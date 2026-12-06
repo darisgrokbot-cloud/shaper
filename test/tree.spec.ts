@@ -5,10 +5,17 @@ import {
   duplicateKeys,
   fieldKeys,
   findNode,
+  findParent,
   isContainerType,
   isEmpty,
   isFieldType,
+  moveAmongSiblings,
+  moveIntoPrevSibling,
+  moveOutOfParent,
+  neighborAfterRemove,
   nextKey,
+  nodeLabel,
+  nodeLevel,
   schemaToShaper,
   setPath,
   shaperToSchema,
@@ -110,5 +117,61 @@ describe('tree operations', () => {
     expect(obj).toEqual({ rules: { required: true } })
     setPath(obj, 'rules.required', false)
     expect(obj).toEqual({})
+  })
+
+  it('findParent / nodeLevel / nodeLabel', () => {
+    const nodes = sampleTree()
+    const child = nodes[0]!.children![0]!
+    expect(findParent(nodes, child.id)?.node.schema.title).toBe('A')
+    expect(findParent(nodes, nodes[0]!.id)).toBeNull()
+    expect(nodeLevel(nodes, child.id)).toBe(2)
+    expect(nodeLevel(nodes, nodes[1]!.id)).toBe(1)
+    expect(nodeLabel(child)).toBe('A')
+    expect(nodeLabel(nodes[0]!)).toBe('A')
+  })
+
+  it('moveAmongSiblings swaps within the same list', () => {
+    const nodes = sampleTree()
+    const a = nodes[0]!.children![0]!
+    const b = nodes[0]!.children![1]!
+    expect(moveAmongSiblings(nodes, a.id, 1)?.index).toBe(1)
+    expect(nodes[0]!.children!.map(n => n.schema.key)).toEqual(['b', 'a'])
+    expect(moveAmongSiblings(nodes, a.id, 1)).toBeNull()
+    expect(moveAmongSiblings(nodes, b.id, 1)?.index).toBe(1)
+    expect(nodes[0]!.children!.map(n => n.schema.key)).toEqual(['a', 'b'])
+  })
+
+  it('moveIntoPrevSibling nests into the previous container', () => {
+    const nodes = sampleTree()
+    const field = nodes[1]!
+    const result = moveIntoPrevSibling(nodes, field.id)
+    expect(result).not.toBeNull()
+    expect(nodes).toHaveLength(1)
+    expect(nodes[0]!.children).toHaveLength(3)
+    expect(nodes[0]!.children![2]!.schema.key).toBe('c')
+    expect(result!.index).toBe(2)
+    // Cannot move into a non-container previous sibling
+    expect(moveIntoPrevSibling(nodes, nodes[0]!.children![1]!.id)).toBeNull()
+  })
+
+  it('moveOutOfParent lifts a child after its container', () => {
+    const nodes = sampleTree()
+    const child = nodes[0]!.children![1]!
+    const result = moveOutOfParent(nodes, child.id)
+    expect(result).not.toBeNull()
+    expect(nodes.map(n => n.schema.key ?? n.schema.title)).toEqual(['A', 'b', 'c'])
+    expect(nodes[0]!.children).toHaveLength(1)
+    expect(result!.formerParent.schema.title).toBe('A')
+    expect(moveOutOfParent(nodes, nodes[0]!.id)).toBeNull()
+  })
+
+  it('neighborAfterRemove prefers next, then previous, then parent', () => {
+    const nodes = sampleTree()
+    const kids = nodes[0]!.children!
+    expect(neighborAfterRemove(nodes, kids[0]!.id)).toBe(kids[1]!.id)
+    expect(neighborAfterRemove(nodes, kids[1]!.id)).toBe(kids[0]!.id)
+    // Remove both children conceptually: only parent remains as neighbor of last child
+    const only = schemaToShaper([{ type: 'section', title: 'Solo', children: [{ key: 'x', type: 'text', label: 'X' }] }])
+    expect(neighborAfterRemove(only, only[0]!.children![0]!.id)).toBe(only[0]!.id)
   })
 })
