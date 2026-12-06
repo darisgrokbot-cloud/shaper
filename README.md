@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/icon-dark.svg" />
+    <img src="assets/brand/icon-light.svg" alt="Shaper mark" width="64" height="64" />
+  </picture>
+</p>
+
 # Shaper (`@stackcloud/shaper`)
 
 Drag & drop **low-code form builder** for Nuxt 4, built on [`@stackcloud/schema-form`](https://www.npmjs.com/package/@stackcloud/schema-form) and Nuxt UI.
