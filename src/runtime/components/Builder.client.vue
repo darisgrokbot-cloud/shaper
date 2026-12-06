@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * Client-only entry (`Builder.client.vue` → <ShaperBuilder>).
+ * Drag-and-drop and Nuxt UI overlays must not run during SSR/hydration.
+ */
 import { computed, ref, toRef, watch } from 'vue'
 import type { FormSchema, RuleFn, SourceFn } from '@stackcloud/schema-form'
 import { defineShortcuts, useRuntimeConfig } from '#imports'

@@ -40,7 +40,7 @@ export function shaperToSchema(nodes: ShaperNode[]): FormSchema {
 }
 
 /** Deep plain copy (also strips Vue proxies, which structuredClone rejects) */
-function plainCopy<T>(value: T): T {
+export function plainCopy<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
